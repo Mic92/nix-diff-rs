@@ -61,10 +61,18 @@ fn instantiate_flake(flake_ref: &str, gcroot_path: &Path) -> Result<String> {
 
     let (store_path, nar_hash) = extract_flake_fields(&metadata_str)?;
 
-    // Create expression to evaluate the flake with narHash for pure evaluation
-    let expression = format!("(builtins.getFlake \"path:{store_path}?narHash={nar_hash}\").{attr}");
-
+    let expression = build_flake_expression(&store_path, &nar_hash, attr);
     instantiate_expression(&expression, gcroot_path)
+}
+
+/// Like `nix build`, try the attribute below `packages.<system>` and
+/// `legacyPackages.<system>` before looking it up at the top level.
+fn build_flake_expression(store_path: &str, nar_hash: &str, attr: &str) -> String {
+    format!(
+        "let f = builtins.getFlake \"path:{store_path}?narHash={nar_hash}\"; \
+         s = builtins.currentSystem; in \
+         f.packages.${{s}}.{attr} or f.legacyPackages.${{s}}.{attr} or f.{attr}"
+    )
 }
 
 #[derive(serde::Deserialize)]
