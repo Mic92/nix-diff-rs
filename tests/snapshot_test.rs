@@ -79,6 +79,18 @@ fn test_identical_derivations() {
 }
 
 #[test]
+fn test_structured_attrs_diff_snapshot() {
+    // With `__structuredAttrs = true` the attributes live in the `__json`
+    // env var, which the parser moves out of the environment. A difference
+    // there must still be reported.
+    let output = run_nix_diff(
+        "structured-attrs-v1/default.nix",
+        "structured-attrs-v2/default.nix",
+    );
+    assert_snapshot!(output);
+}
+
+#[test]
 fn test_hello_diff_with_context() {
     let tests_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let (nix_root, env_vars) = setup_nix_env();

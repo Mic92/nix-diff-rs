@@ -33,6 +33,7 @@ impl DiffContext {
                 sources: None,
                 inputs: None,
                 env: None,
+                structured_attrs: None,
             });
         }
 
@@ -45,6 +46,8 @@ impl DiffContext {
         let sources = self.diff_sources(&drv1.input_sources, &drv2.input_sources)?;
         let inputs = self.diff_inputs(&drv1.input_derivations, &drv2.input_derivations)?;
         let env = self.diff_environment(&drv1.env, &drv2.env);
+        let structured_attrs =
+            self.diff_structured_attrs(&drv1.structured_attrs, &drv2.structured_attrs);
 
         Ok(DerivationDiff {
             original: drv1.clone(),
@@ -56,6 +59,7 @@ impl DiffContext {
             sources,
             inputs,
             env,
+            structured_attrs,
         })
     }
 
@@ -412,6 +416,53 @@ impl DiffContext {
                 }
                 _ => {}
             }
+        }
+
+        if diffs.is_empty() { None } else { Some(diffs) }
+    }
+
+    fn diff_structured_attrs(
+        &self,
+        attrs1: &serde_json::Map<String, serde_json::Value>,
+        attrs2: &serde_json::Map<String, serde_json::Value>,
+    ) -> Option<EnvironmentDiff> {
+        use serde_json::Value;
+
+        // A string is shown as its content, like an env var. Any other value
+        // is shown as JSON on one line.
+        fn show(value: &Value) -> Vec<u8> {
+            match value {
+                Value::String(s) => s.clone().into_bytes(),
+                other => other.to_string().into_bytes(),
+            }
+        }
+
+        let mut diffs = BTreeMap::new();
+
+        let all_keys: BTreeSet<_> = attrs1.keys().chain(attrs2.keys()).collect();
+
+        for key in all_keys {
+            let diff = match (attrs1.get(key), attrs2.get(key)) {
+                (Some(v1), Some(v2)) if v1 != v2 => {
+                    let (old, new) = match (v1, v2) {
+                        (Value::String(s1), Value::String(s2)) => {
+                            (s1.clone().into_bytes(), s2.clone().into_bytes())
+                        }
+                        // Pretty-printed so that a change inside a list or an
+                        // attribute set is a line diff. A string stays quoted
+                        // here, which tells "3" from 3.
+                        _ => (
+                            format!("{v1:#}").into_bytes(),
+                            format!("{v2:#}").into_bytes(),
+                        ),
+                    };
+                    EnvVarDiff::Changed(StringDiff { old, new })
+                }
+                (Some(v), None) => EnvVarDiff::Removed(show(v)),
+                (None, Some(v)) => EnvVarDiff::Added(show(v)),
+                _ => continue,
+            };
+            diffs.insert(key.clone().into_bytes(), Some(diff));
         }
 
         if diffs.is_empty() { None } else { Some(diffs) }
