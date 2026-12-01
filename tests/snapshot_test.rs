@@ -11,8 +11,10 @@ fn normalize_nix_output(output: &str, store_dir: &str) -> String {
     let normalized = output.replace(store_dir, "/nix/store");
 
     // Replace all hashes with "HASH"
-    let re = regex::Regex::new(r"/nix/store/[a-z0-9]{32}-").unwrap();
-    re.replace_all(&normalized, "/nix/store/HASH-").to_string()
+    // Inline highlighting marks a changed hash on its own.
+    let re = regex::Regex::new(r"/nix/store/(<rev>)?[a-z0-9]{32}(</rev>)?-").unwrap();
+    re.replace_all(&normalized, "/nix/store/${1}HASH${2}-")
+        .to_string()
 }
 
 fn run_nix_diff(file1: &str, file2: &str) -> String {
@@ -156,11 +158,10 @@ fn test_inline_highlight_snapshot() {
 
     assert_eq!(output.status.code(), Some(1));
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let normalized = normalize_nix_output(&stdout, &nix_store_dir);
 
     // Render ANSI escapes as readable tokens so the snapshot shows
     // exactly where reverse-video begins/ends.
-    let readable = normalized
+    let readable = stdout
         .replace("\x1b[7m", "<rev>")
         .replace("\x1b[27m", "</rev>")
         .replace("\x1b[31m", "<red>")
@@ -171,9 +172,11 @@ fn test_inline_highlight_snapshot() {
         .replace("\x1b[2m", "<dim>")
         .replace("\x1b[0m", "</>");
 
+    let normalized = normalize_nix_output(&readable, &nix_store_dir);
+
     assert!(
-        readable.contains("<rev>"),
+        normalized.contains("<rev>"),
         "expected reverse-video escapes for inline highlighting"
     );
-    assert_snapshot!(readable);
+    assert_snapshot!(normalized);
 }

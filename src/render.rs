@@ -494,7 +494,13 @@ impl Renderer {
             }
             for op in group {
                 if self.inline_highlight {
-                    for change in diff.iter_inline_changes(op) {
+                    // The default splits on whitespace only, which marks a whole
+                    // store path as changed when just its hash differs.
+                    for change in diff.iter_inline_changes_with_options(
+                        op,
+                        *similar::InlineChangeOptions::new()
+                            .mode(similar::InlineChangeMode::UnicodeWords),
+                    ) {
                         let (color, sign): (&[u8], &[u8]) = match change.tag() {
                             ChangeTag::Delete => (self.red(), b"- "),
                             ChangeTag::Insert => (self.green(), b"+ "),
