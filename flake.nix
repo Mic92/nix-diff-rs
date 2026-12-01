@@ -4,8 +4,6 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    treefmt-nix.url = "github:numtide/treefmt-nix";
-    treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
@@ -16,10 +14,6 @@
         "aarch64-linux"
         "x86_64-darwin"
         "aarch64-darwin"
-      ];
-
-      imports = [
-        inputs.treefmt-nix.flakeModule
       ];
 
       perSystem =
@@ -47,6 +41,25 @@
             // {
               clippy = pkgs.callPackage ./package.nix { enableClippy = true; };
               tests = pkgs.callPackage ./package.nix { enableChecks = true; };
+              treefmt =
+                pkgs.runCommand "treefmt-check"
+                  {
+                    nativeBuildInputs = [
+                      config.formatter
+                      pkgs.git
+                    ];
+                  }
+                  ''
+                    cp -r ${inputs.self} source
+                    chmod -R +w source
+                    cd source
+                    # treefmt lists the files to format through git
+                    git init --quiet
+                    git add .
+                    treefmt --no-cache
+                    git diff --exit-code
+                    touch $out
+                  '';
             };
 
           devShells.default = pkgs.mkShell {
@@ -64,12 +77,31 @@
             ];
           };
 
-          treefmt = {
-            projectRootFile = "flake.nix";
-            programs = {
-              nixfmt.enable = true;
-              rustfmt.enable = true;
-              alejandra.enable = true;
+          formatter = pkgs.treefmt.withConfig {
+            runtimeInputs = [
+              pkgs.alejandra
+              pkgs.nixfmt
+              pkgs.rustfmt
+            ];
+            settings.formatter = {
+              alejandra = {
+                command = "alejandra";
+                includes = [ "*.nix" ];
+              };
+              nixfmt = {
+                command = "nixfmt";
+                includes = [ "*.nix" ];
+              };
+              rustfmt = {
+                command = "rustfmt";
+                options = [
+                  "--config"
+                  "skip_children=true"
+                  "--edition"
+                  "2024"
+                ];
+                includes = [ "*.rs" ];
+              };
             };
           };
         };
