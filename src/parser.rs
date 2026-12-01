@@ -95,6 +95,7 @@ fn convert_derivation(
         .iter()
         .map(|(k, v)| (k.to_vec(), v.to_vec()))
         .collect();
+    let structured_attrs = drv.structured_attrs.map(|sa| sa.attrs).unwrap_or_default();
 
     Derivation {
         outputs,
@@ -104,6 +105,7 @@ fn convert_derivation(
         builder,
         args,
         env,
+        structured_attrs,
     }
 }
 

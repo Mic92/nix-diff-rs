@@ -1,0 +1,31 @@
+---
+source: tests/snapshot_test.rs
+expression: output
+---
+--- /nix/store/HASH-structured-attrs.drv
++++ /nix/store/HASH-structured-attrs.drv
+Structured attributes:
+  addedAttr:
+    + {"nested":true}
+  removedAttr:
+    - gone in v2
+  retries:
+    - "3"
+    + 3
+  script:
+      echo "Starting"
+    - echo "Building v1"
+    + echo "Building v2"
+      echo "Done"
+  settings:
+      {
+        "enable": true,
+        "ports": [
+    -     80
+    +     80,
+    +     443
+        ]
+      }
+  version:
+    - 1.0
+    + 2.0

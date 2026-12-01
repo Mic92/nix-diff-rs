@@ -86,6 +86,7 @@ impl Renderer {
             sources,
             inputs,
             env,
+            structured_attrs,
             ..
         } = diff;
 
@@ -176,9 +177,16 @@ impl Renderer {
             if !interesting.is_empty() {
                 self.write_section(&mut output, b"Environment", indent);
                 for (key, var_diff) in interesting {
-                    self.write_indent(&mut output, indent + 2);
-                    extend!(output, key, b":\n");
-                    self.format_env_var_diff(&mut output, var_diff, indent + 4);
+                    self.format_env_var(&mut output, key, var_diff, indent + 2);
+                }
+            }
+        }
+
+        if let Some(attr_diffs) = structured_attrs {
+            self.write_section(&mut output, b"Structured attributes", indent);
+            for (key, attr_diff) in attr_diffs {
+                if let Some(attr_diff) = attr_diff {
+                    self.format_env_var(&mut output, key, attr_diff, indent + 2);
                 }
             }
         }
@@ -458,6 +466,12 @@ impl Renderer {
         }
     }
 
+    fn format_env_var(&self, output: &mut Vec<u8>, key: &[u8], diff: &EnvVarDiff, indent: usize) {
+        self.write_indent(output, indent);
+        extend!(output, key, b":\n");
+        self.format_env_var_diff(output, diff, indent + 2);
+    }
+
     fn format_env_var_diff(&self, output: &mut Vec<u8>, diff: &EnvVarDiff, indent: usize) {
         match diff {
             EnvVarDiff::Added(value) => {
@@ -652,6 +666,7 @@ mod tests {
             builder: Vec::new(),
             args: Vec::new(),
             env: Default::default(),
+            structured_attrs: Default::default(),
         }
     }
 
@@ -677,6 +692,7 @@ mod tests {
             sources: None,
             inputs: None,
             env: None,
+            structured_attrs: None,
         };
         let inputs = InputsDiff {
             added: Default::default(),
@@ -721,6 +737,7 @@ mod tests {
             sources: None,
             inputs: None,
             env: None,
+            structured_attrs: None,
         };
         let inputs = InputsDiff {
             added: Default::default(),
@@ -812,6 +829,7 @@ mod tests {
             sources: None,
             inputs: None,
             env: Some(env),
+            structured_attrs: None,
         };
 
         let quiet = Renderer::new(RenderOptions {
