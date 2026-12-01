@@ -79,9 +79,35 @@ fn test_nix_file_diff() {
     assert_diff_output(&stdout);
 }
 
+fn assert_flake_diff(env_vars: &[(String, String)], attr: &str) {
+    let tests_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_nix-diff"));
+    cmd.args(
+        ["hello-flake-v1", "hello-flake-v2"]
+            .map(|flake| format!("path:{}#{attr}", tests_dir.join(flake).to_str().unwrap())),
+    )
+    .env("NO_COLOR", "1");
+    for (key, value) in env_vars {
+        cmd.env(key, value);
+    }
+    let output = cmd.output().expect("Failed to run nix-diff");
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    // Exit code 1 means "derivations differ", which is expected here.
+    // Only exit code 2+ indicates an actual error.
+    if output.status.code() != Some(1) {
+        eprintln!("nix-diff exited with {:?}, stderr: {stderr}", output.status);
+        eprintln!("stdout: {stdout}");
+        panic!("expected exit code 1 (differs)");
+    }
+
+    assert_diff_output(&stdout);
+}
+
 #[test]
 fn test_flake_diff() {
-    let tests_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
     let (_nix_root, env_vars) = setup_nix_env();
 
     // Get current system
@@ -108,36 +134,11 @@ fn test_flake_diff() {
         .trim_matches('"')
         .to_string();
 
-    // Run nix-diff on flake references with fully qualified attributes
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_nix-diff"));
-    cmd.args([
-        &format!(
-            "path:{}#packages.{}.default",
-            tests_dir.join("hello-flake-v1").to_str().unwrap(),
-            system
-        ),
-        &format!(
-            "path:{}#packages.{}.default",
-            tests_dir.join("hello-flake-v2").to_str().unwrap(),
-            system
-        ),
-    ])
-    .env("NO_COLOR", "1");
-    for (key, value) in &env_vars {
-        cmd.env(key, value);
-    }
-    let output = cmd.output().expect("Failed to run nix-diff");
+    assert_flake_diff(&env_vars, &format!("packages.{system}.default"));
+}
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-
-    // Exit code 1 means "derivations differ", which is expected here.
-    // Only exit code 2+ indicates an actual error.
-    if output.status.code() != Some(1) {
-        eprintln!("nix-diff exited with {:?}, stderr: {stderr}", output.status);
-        eprintln!("stdout: {stdout}");
-        panic!("expected exit code 1 (differs)");
-    }
-
-    assert_diff_output(&stdout);
+#[test]
+fn test_flake_diff_short_attr() {
+    let (_nix_root, env_vars) = setup_nix_env();
+    assert_flake_diff(&env_vars, "default");
 }
