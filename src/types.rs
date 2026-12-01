@@ -51,6 +51,10 @@ pub struct Derivation {
     pub builder: Vec<u8>,
     pub args: Vec<Vec<u8>>,
     pub env: BTreeMap<Vec<u8>, Vec<u8>>,
+    /// Attributes of a derivation with `__structuredAttrs = true`. They are
+    /// stored in the `__json` env var of the .drv file, not in `env`. Empty
+    /// for a derivation without structured attributes.
+    pub structured_attrs: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +75,7 @@ pub struct DerivationDiff {
     pub sources: Option<SourcesDiff>,
     pub inputs: Option<InputsDiff>,
     pub env: Option<EnvironmentDiff>,
+    pub structured_attrs: Option<EnvironmentDiff>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

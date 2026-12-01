@@ -86,6 +86,7 @@ impl Renderer {
             sources,
             inputs,
             env,
+            structured_attrs,
             ..
         } = diff;
 
@@ -179,6 +180,17 @@ impl Renderer {
                     self.write_indent(&mut output, indent + 2);
                     extend!(output, key, b":\n");
                     self.format_env_var_diff(&mut output, var_diff, indent + 4);
+                }
+            }
+        }
+
+        if let Some(attr_diffs) = structured_attrs {
+            self.write_section(&mut output, b"Structured attributes", indent);
+            for (key, attr_diff) in attr_diffs {
+                if let Some(attr_diff) = attr_diff {
+                    self.write_indent(&mut output, indent + 2);
+                    extend!(output, key, b":\n");
+                    self.format_env_var_diff(&mut output, attr_diff, indent + 4);
                 }
             }
         }
@@ -652,6 +664,7 @@ mod tests {
             builder: Vec::new(),
             args: Vec::new(),
             env: Default::default(),
+            structured_attrs: Default::default(),
         }
     }
 
@@ -677,6 +690,7 @@ mod tests {
             sources: None,
             inputs: None,
             env: None,
+            structured_attrs: None,
         };
         let inputs = InputsDiff {
             added: Default::default(),
@@ -721,6 +735,7 @@ mod tests {
             sources: None,
             inputs: None,
             env: None,
+            structured_attrs: None,
         };
         let inputs = InputsDiff {
             added: Default::default(),
@@ -812,6 +827,7 @@ mod tests {
             sources: None,
             inputs: None,
             env: Some(env),
+            structured_attrs: None,
         };
 
         let quiet = Renderer::new(RenderOptions {
