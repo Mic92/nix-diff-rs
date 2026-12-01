@@ -12,7 +12,6 @@
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
 
@@ -79,15 +78,10 @@
 
           formatter = pkgs.treefmt.withConfig {
             runtimeInputs = [
-              pkgs.alejandra
-              pkgs.nixfmt
+              pkgs.nixfmt-rs
               pkgs.rustfmt
             ];
             settings.formatter = {
-              alejandra = {
-                command = "alejandra";
-                includes = [ "*.nix" ];
-              };
               nixfmt = {
                 command = "nixfmt";
                 includes = [ "*.nix" ];
