@@ -51,6 +51,8 @@ pub struct Derivation {
     pub builder: Vec<u8>,
     pub args: Vec<Vec<u8>>,
     pub env: BTreeMap<Vec<u8>, Vec<u8>>,
+    /// Contents of `__json`, which the parser strips from `env`.
+    pub structured_attrs: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +73,7 @@ pub struct DerivationDiff {
     pub sources: Option<SourcesDiff>,
     pub inputs: Option<InputsDiff>,
     pub env: Option<EnvironmentDiff>,
+    pub structured_attrs: Option<EnvironmentDiff>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
